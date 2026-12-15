@@ -1,0 +1,32 @@
+.editor-container {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.editor_empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--editor-bg);
+}
+
+.editor-empty-content {
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.editor-empty-content svg {
+  margin-bottom: 16px;
+}
+
+.editor-empty-content p {
+  margin: 4px 0;
+  font-size: 14px;
+}
+
+.editor-hint {
+  font-size: 12px !important;
+  opacity: 0.5;
+}

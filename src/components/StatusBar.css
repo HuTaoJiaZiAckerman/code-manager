@@ -1,0 +1,32 @@
+.statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  padding: 0 14px;
+  background: var(--accent);
+  color: white;
+  font-size: 12px;
+  user-select: none;
+  font-weight: 500;
+}
+
+.statusbar-left,
+.statusbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.statusbar-item {
+  opacity: 0.95;
+  transition: opacity 0.15s;
+}
+
+.statusbar-item:hover {
+  opacity: 1;
+}
+
+.statusbar-item.lang {
+  font-weight: 600;
+}

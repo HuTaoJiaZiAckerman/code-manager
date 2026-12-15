@@ -1,0 +1,94 @@
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.app-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-sidebar {
+  width: 260px;
+  min-width: 200px;
+  max-width: 400px;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.app-editor-area {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--editor-bg);
+}
+
+.app-editor-pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--editor-bg);
+}
+
+.app-preview-pane {
+  width: 45%;
+  min-width: 250px;
+  overflow: hidden;
+  background: var(--editor-bg);
+}
+
+/* 左右分隔条 */
+.vertical-split-bar {
+  width: 8px;
+  background: var(--border);
+  cursor: col-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+
+.vertical-split-bar:hover,
+.vertical-split-bar.dragging {
+  background: var(--accent);
+}
+
+.vertical-split-bar .split-bar-handle {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.vertical-split-bar .handle-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+}
+
+.vertical-split-bar:hover .handle-dot,
+.vertical-split-bar.dragging .handle-dot {
+  background: white;
+}

@@ -1,0 +1,145 @@
+const API_BASE = 'http://localhost:3001/api';
+
+export interface User {
+  id: number;
+  username: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
+}
+
+export async function register(username: string, password: string): Promise<AuthResponse> {
+  const res = await fetch(`${API_BASE}/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error || '注册失败');
+  }
+  return res.json();
+}
+
+export async function login(username: string, password: string): Promise<AuthResponse> {
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error || '登录失败');
+  }
+  return res.json();
+}
+
+function getHeaders(): HeadersInit {
+  const token = localStorage.getItem('token');
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+export async function fetchFiles() {
+  const res = await fetch(`${API_BASE}/files`, { headers: getHeaders() });
+  if (!res.ok) throw new Error('获取文件失败');
+  return res.json();
+}
+
+export async function createFile(data: { id: string; name: string; type: 'file' | 'folder'; content?: string; parentId?: string | null }) {
+  const res = await fetch(`${API_BASE}/files`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error('创建失败');
+  return res.json();
+}
+
+export async function updateFile(id: string, data: { name?: string; content?: string }) {
+  const res = await fetch(`${API_BASE}/files/${id}`, {
+    method: 'PUT',
+    headers: getHeaders(),
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error('更新失败');
+  return res.json();
+}
+
+export async function deleteFile(id: string) {
+  const res = await fetch(`${API_BASE}/files/${id}`, {
+    method: 'DELETE',
+    headers: getHeaders(),
+  });
+  if (!res.ok) throw new Error('删除失败');
+  return res.json();
+}
+
+export async function importFiles(files: Array<{ id: string; name: string; type: 'file' | 'folder'; content?: string; parentId?: string | null }>) {
+  const res = await fetch(`${API_BASE}/files/import`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ files }),
+  });
+  if (!res.ok) throw new Error('导入失败');
+  return res.json();
+}
+
+export interface CompileResult {
+  success: boolean;
+  stage?: 'compile' | 'run';
+  output: string;
+  stdout?: string;
+}
+
+export async function compileCpp(code: string, stdin?: string): Promise<CompileResult> {
+  const res = await fetch(`${API_BASE}/compile/cpp`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ code, stdin }),
+  });
+  if (!res.ok) throw new Error('编译请求失败');
+  return res.json();
+}
+
+export interface SyntaxError {
+  line: number;
+  column: number;
+  severity: 'error' | 'warning';
+  message: string;
+}
+
+export async function checkSyntax(code: string): Promise<SyntaxError[]> {
+  const res = await fetch(`${API_BASE}/compile/syntax`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ code }),
+  });
+  if (!res.ok) throw new Error('语法检查请求失败');
+  const data = await res.json();
+  return data.errors || [];
+}
+
+export function logout() {
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+}
+
+export function getToken(): string | null {
+  return localStorage.getItem('token');
+}
+
+export function getUser(): User | null {
+  const raw = localStorage.getItem('user');
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch { return null; }
+}
+
+export function setAuth(data: AuthResponse) {
+  localStorage.setItem('token', data.token);
+  localStorage.setItem('user', JSON.stringify(data.user));
+}
