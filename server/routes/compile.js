@@ -1,13 +1,19 @@
 import { Router } from 'express';
 import { exec, spawn } from 'child_process';
 import { writeFileSync, unlinkSync, existsSync } from 'fs';
-import { join } from 'path';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
 import { tmpdir } from 'os';
 import jwt from 'jsonwebtoken';
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'code-manager-secret-key-change-in-production';
 const GPP_PATH = 'C:\\Users\\mingh\\Documents\\mingh\\03.software\\107.MinGW\\mingw64\\bin\\g++.exe';
+
+// 获取项目根目录
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const PROJECT_ROOT = join(__dirname, '..');
 
 function authMiddleware(req, res, next) {
   const token = req.headers.authorization?.replace('Bearer ', '');
@@ -53,8 +59,11 @@ router.post('/cpp', (req, res) => {
         return;
       }
 
-      // 运行，支持 stdin
-      const child = spawn(execFile, [], { timeout: 10000 });
+      // 运行，支持 stdin，工作目录设为项目根目录
+      const child = spawn(execFile, [], { 
+        timeout: 10000,
+        cwd: PROJECT_ROOT
+      });
       let stdout = '';
       let stderr = '';
 
