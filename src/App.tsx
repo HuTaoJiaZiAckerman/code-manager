@@ -3,6 +3,7 @@ import { AppProvider, useAppContext } from './context/AppContext';
 import { LoginPage } from './components/LoginPage';
 import { TitleBar } from './components/TitleBar';
 import { FileTree } from './components/FileTree';
+import { LocalFileTree } from './components/LocalFileTree';
 import { SearchPanel } from './components/SearchPanel';
 import { Tabs } from './components/Tabs';
 import { CodeEditor } from './components/CodeEditor';
@@ -10,12 +11,18 @@ import { PreviewPanel } from './components/PreviewPanel';
 import { StatusBar } from './components/StatusBar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './App.css';
+import './components/LocalMode.css';
 
 function AppLayout() {
-  const { theme, showPreview, showSearch, markClean, activeTabId, toggleSearch, user } = useAppContext();
+  const { 
+    theme, showPreview, showSearch, markClean, activeTabId, toggleSearch, user,
+    localMode, toggleLocalMode, setLocalRootPath,
+    openFile
+  } = useAppContext();
   const [previewWidth, setPreviewWidth] = useState(45);
   const [isDragging, setIsDragging] = useState(false);
   const editorAreaRef = useRef<HTMLDivElement>(null);
+  const [directoryHandle, setDirectoryHandle] = useState<FileSystemDirectoryHandle | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -74,7 +81,82 @@ function AppLayout() {
       <TitleBar />
       <div className="app-main">
         <div className="app-sidebar">
-          {showSearch ? <SearchPanel /> : <FileTree />}
+          {showSearch ? (
+            <SearchPanel />
+          ) : localMode ? (
+            <div className="local-mode-container">
+              <div className="local-mode-header">
+                <button 
+                  className="local-mode-toggle"
+                  onClick={toggleLocalMode}
+                  title="切换到数据库模式"
+                >
+                  ← 数据库模式
+                </button>
+                {directoryHandle && (
+                  <button
+                    className="local-mode-change"
+                    onClick={async () => {
+                      try {
+                        const handle = await window.showDirectoryPicker();
+                        setDirectoryHandle(handle);
+                        setLocalRootPath(handle.name);
+                      } catch (err) {
+                        if (err instanceof Error && err.name !== 'AbortError') {
+                          alert('选择文件夹失败: ' + err.message);
+                        }
+                      }
+                    }}
+                    title="更改文件夹"
+                  >
+                    📁 更改
+                  </button>
+                )}
+              </div>
+              {directoryHandle ? (
+                <LocalFileTree 
+                  directoryHandle={directoryHandle}
+                  onFileSelect={async (handle, content) => {
+                    // 打开本地文件，传入 content 和 fileHandle
+                    openFile(handle.name, handle.name, content, handle);
+                  }}
+                />
+              ) : (
+                <div className="local-mode-empty">
+                  <p>选择本地文件夹开始</p>
+                  <button
+                    className="local-mode-select"
+                    onClick={async () => {
+                      try {
+                        const handle = await window.showDirectoryPicker();
+                        setDirectoryHandle(handle);
+                        setLocalRootPath(handle.name);
+                      } catch (err) {
+                        if (err instanceof Error && err.name !== 'AbortError') {
+                          alert('选择文件夹失败: ' + err.message);
+                        }
+                      }
+                    }}
+                  >
+                    选择文件夹
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="database-mode-container">
+              <div className="database-mode-header">
+                <button 
+                  className="database-mode-toggle"
+                  onClick={toggleLocalMode}
+                  title="切换到本地文件模式"
+                >
+                  📁 本地文件模式
+                </button>
+              </div>
+              <FileTree />
+            </div>
+          )}
         </div>
         <div className="app-content">
           <Tabs />

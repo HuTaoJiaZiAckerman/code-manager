@@ -15,6 +15,10 @@ interface AppContextValue {
   showSearch: boolean;
   activeFile: FileNode | null;
   user: { id: number; username: string } | null;
+  
+  // 本地文件模式
+  localMode: boolean;
+  localRootPath: string | null;
 
   createFile: (parentId: string | null, name: string) => Promise<string>;
   createFolder: (parentId: string | null, name: string) => Promise<string>;
@@ -23,8 +27,8 @@ interface AppContextValue {
   updateContent: (id: string, content: string) => void;
   saveFile: (id: string) => Promise<void>;
 
-  openFile: (id: string, name?: string) => void;
-  openFileWithPreview: (id: string, name?: string) => void;
+  openFile: (id: string, name?: string, content?: string, fileHandle?: FileSystemFileHandle) => void;
+  openFileWithPreview: (id: string, name?: string, content?: string, fileHandle?: FileSystemFileHandle) => void;
   closeTab: (id: string) => void;
   setActiveTab: (id: string) => void;
   markClean: (id: string) => void;
@@ -32,6 +36,8 @@ interface AppContextValue {
   setTheme: (t: Theme) => void;
   togglePreview: () => void;
   toggleSearch: () => void;
+  toggleLocalMode: () => void;
+  setLocalRootPath: (path: string | null) => void;
 
   searchAll: (query: string, regex: boolean) => SearchResult[];
   importFile: (name: string, content: string, parentId: string | null) => void;
@@ -60,6 +66,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState(api.getUser());
   const [, setLocalChanges] = useState<Map<string, string>>(new Map());
   const localChangesRef = useRef<Map<string, string>>(new Map());
+  const [localMode, setLocalMode] = useState(false);
+  const [localRootPath, setLocalRootPath] = useState<string | null>(null);
 
   useEffect(() => { localStorage.setItem('code-manager-theme', theme); }, [theme]);
 
@@ -152,10 +160,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const saveFile = useCallback(async (id: string) => {
     const content = localChangesRef.current.get(id);
     console.log('[saveFile] id:', id, 'content from ref:', content ? content.length : 'undefined');
+    
+    // 检查是否是本地文件
+    const file = findFileById(files, id);
+    const isLocalFile = file && file.fileHandle;
+    
     if (content !== undefined) {
       try {
-        await api.updateFile(id, { content });
-        console.log('[saveFile] API call succeeded');
+        if (isLocalFile && file!.fileHandle) {
+          // 使用 File System Access API 保存到本地文件
+          const writable = await file.fileHandle.createWritable();
+          await writable.write(content);
+          await writable.close();
+          console.log('[saveFile] Local file saved via File System Access API');
+        } else {
+          // 保存到数据库
+          await api.updateFile(id, { content });
+          console.log('[saveFile] Database file saved');
+        }
         localChangesRef.current.delete(id);
         setLocalChanges(prev => {
           const next = new Map(prev);
@@ -163,18 +185,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return next;
         });
       } catch (err) {
-        console.error('[saveFile] API call failed:', err);
+        console.error('[saveFile] Save failed:', err);
         alert('保存失败: ' + (err instanceof Error ? err.message : '未知错误'));
       }
     } else {
       console.log('[saveFile] No content to save');
     }
     setTabs(prev => prev.map(t => t.id === id ? { ...t, isDirty: false } : t));
-  }, []);
+  }, [files]);
 
-  const openFile = useCallback((id: string, name?: string) => {
-    const fileName = name || findFileById(files, id)?.name;
+  const openFile = useCallback((id: string, name?: string, content?: string, fileHandle?: FileSystemFileHandle) => {
+    const file = findFileById(files, id);
+    const fileName = name || file?.name;
+    const fileContent = content || file?.content || '';
+    
     if (!fileName) return;
+    
+    // 如果文件不在 files 中（本地文件模式），添加进去
+    if (!file) {
+      const localFileNode: FileNode = {
+        id,
+        name: fileName,
+        type: 'file',
+        content: fileContent,
+        fileHandle
+      };
+      setFiles(prev => [...prev, localFileNode]);
+    } else if (fileHandle && !file.fileHandle) {
+      // 更新已有文件的 fileHandle
+      setFiles(prev => prev.map(f => f.id === id ? { ...f, fileHandle } : f));
+    }
+    
     setTabs(prev => {
       if (prev.some(t => t.id === id)) return prev;
       return [...prev, { id, name: fileName, isDirty: false }];
@@ -182,9 +223,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setActiveTabId(id);
   }, [files]);
 
-  const openFileWithPreview = useCallback((id: string, name?: string) => {
-    const fileName = name || findFileById(files, id)?.name;
+  const openFileWithPreview = useCallback((id: string, name?: string, content?: string, fileHandle?: FileSystemFileHandle) => {
+    const file = findFileById(files, id);
+    const fileName = name || file?.name;
+    const fileContent = content || file?.content || '';
+    
     if (!fileName) return;
+    
+    // 如果文件不在 files 中（本地文件模式），添加进去
+    if (!file) {
+      const localFileNode: FileNode = {
+        id,
+        name: fileName,
+        type: 'file',
+        content: fileContent,
+        fileHandle
+      };
+      setFiles(prev => [...prev, localFileNode]);
+    } else if (fileHandle && !file.fileHandle) {
+      // 更新已有文件的 fileHandle
+      setFiles(prev => prev.map(f => f.id === id ? { ...f, fileHandle } : f));
+    }
+    
     setTabs(prev => {
       if (prev.some(t => t.id === id)) return prev;
       return [...prev, { id, name: fileName, isDirty: false }];
@@ -259,13 +319,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const togglePreview = useCallback(() => setShowPreview(p => !p), []);
   const toggleSearch = useCallback(() => setShowSearch(p => !p), []);
+  const toggleLocalMode = useCallback(() => setLocalMode(m => !m), []);
+  const doSetLocalRootPath = useCallback((path: string | null) => setLocalRootPath(path), []);
 
   return (
     <AppContext.Provider value={{
       files, tabs, activeTabId, theme, showPreview, showSearch, activeFile, user,
+      localMode, localRootPath,
       createFile, createFolder, deleteNode, renameNode: doRenameNode, updateContent, saveFile,
       openFile, openFileWithPreview, closeTab, setActiveTab: setActiveTabId, markClean,
-      setTheme, togglePreview, toggleSearch,
+      setTheme, togglePreview, toggleSearch, toggleLocalMode, setLocalRootPath: doSetLocalRootPath,
       searchAll, importFile,
       logout, refreshFiles,
     }}>

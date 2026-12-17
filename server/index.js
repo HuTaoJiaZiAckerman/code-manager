@@ -4,6 +4,7 @@ import { initDatabase } from './db.js';
 import authRoutes from './routes/auth.js';
 import fileRoutes from './routes/files.js';
 import compileRoutes from './routes/compile.js';
+import localRoutes from './routes/local.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -14,6 +15,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/files', fileRoutes);
 app.use('/api/compile', compileRoutes);
+app.use('/api/local', localRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });

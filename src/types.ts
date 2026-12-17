@@ -4,6 +4,8 @@ export interface FileNode {
   type: 'file' | 'folder';
   children?: FileNode[];
   content?: string;
+  path?: string; // 本地文件路径
+  fileHandle?: FileSystemFileHandle; // 本地文件句柄
 }
 
 export interface Tab {

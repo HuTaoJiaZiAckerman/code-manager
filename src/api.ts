@@ -143,3 +143,78 @@ export function setAuth(data: AuthResponse) {
   localStorage.setItem('token', data.token);
   localStorage.setItem('user', JSON.stringify(data.user));
 }
+
+// 本地文件 API
+export interface LocalFileItem {
+  name: string;
+  path: string;
+  isDirectory: boolean;
+  size: number;
+  modifiedAt: string;
+}
+
+export async function listLocalDirectory(path: string): Promise<{ path: string; items: LocalFileItem[] }> {
+  const res = await fetch(`${API_BASE}/local/list?path=${encodeURIComponent(path)}`, {
+    headers: getHeaders(),
+  });
+  if (!res.ok) throw new Error('读取目录失败');
+  return res.json();
+}
+
+export async function readLocalFile(path: string): Promise<{ path: string; content: string; size: number; modifiedAt: string }> {
+  const res = await fetch(`${API_BASE}/local/read?path=${encodeURIComponent(path)}`, {
+    headers: getHeaders(),
+  });
+  if (!res.ok) throw new Error('读取文件失败');
+  return res.json();
+}
+
+export async function saveLocalFile(path: string, content: string): Promise<{ success: boolean; modifiedAt: string }> {
+  const res = await fetch(`${API_BASE}/local/save`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ path, content }),
+  });
+  if (!res.ok) throw new Error('保存文件失败');
+  return res.json();
+}
+
+export async function createLocalFile(path: string, name: string): Promise<{ success: boolean; path: string }> {
+  const res = await fetch(`${API_BASE}/local/create-file`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ path, name }),
+  });
+  if (!res.ok) throw new Error('创建文件失败');
+  return res.json();
+}
+
+export async function createLocalFolder(path: string, name: string): Promise<{ success: boolean; path: string }> {
+  const res = await fetch(`${API_BASE}/local/create-folder`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ path, name }),
+  });
+  if (!res.ok) throw new Error('创建文件夹失败');
+  return res.json();
+}
+
+export async function deleteLocal(path: string): Promise<{ success: boolean }> {
+  const res = await fetch(`${API_BASE}/local/delete`, {
+    method: 'DELETE',
+    headers: getHeaders(),
+    body: JSON.stringify({ path }),
+  });
+  if (!res.ok) throw new Error('删除失败');
+  return res.json();
+}
+
+export async function renameLocal(path: string, newName: string): Promise<{ success: boolean; newPath: string }> {
+  const res = await fetch(`${API_BASE}/local/rename`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ path, newName }),
+  });
+  if (!res.ok) throw new Error('重命名失败');
+  return res.json();
+}
