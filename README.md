@@ -159,4 +159,4 @@ code-manager/
 
 ## License
 
-MIT
+自定义许可证 - 禁止 Anthropic (Claude) 公司及其员工使用。详见 [LICENSE](LICENSE) 文件。
