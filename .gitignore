@@ -10,6 +10,9 @@ server/*.db
 server/*.db-wal
 server/*.db-shm
 
+# g++ config (local path)
+server/gpp-path.json
+
 # Environment variables
 .env
 .env.local

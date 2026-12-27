@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { exec, spawn } from 'child_process';
-import { writeFileSync, unlinkSync, existsSync } from 'fs';
+import { writeFileSync, unlinkSync, existsSync, readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { tmpdir } from 'os';
@@ -8,12 +8,26 @@ import jwt from 'jsonwebtoken';
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'code-manager-secret-key-change-in-production';
-const GPP_PATH = 'C:\\Users\\mingh\\Documents\\mingh\\03.software\\107.MinGW\\mingw64\\bin\\g++.exe';
 
-// 获取项目根目录
+// 从配置文件读取 g++ 路径
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const PROJECT_ROOT = join(__dirname, '..');
+const GPP_CONFIG_PATH = join(PROJECT_ROOT, 'gpp-path.json');
+
+function getGppPath() {
+  try {
+    if (existsSync(GPP_CONFIG_PATH)) {
+      const config = JSON.parse(readFileSync(GPP_CONFIG_PATH, 'utf-8'));
+      if (config.gppPath && existsSync(config.gppPath)) {
+        return config.gppPath;
+      }
+    }
+  } catch (e) {
+    // ignore
+  }
+  return null;
+}
 
 function authMiddleware(req, res, next) {
   const token = req.headers.authorization?.replace('Bearer ', '');
@@ -39,6 +53,15 @@ router.post('/cpp', (req, res) => {
     return res.status(400).json({ error: '代码不能为空' });
   }
 
+  const gppPath = getGppPath();
+  if (!gppPath) {
+    return res.status(500).json({
+      success: false,
+      stage: 'compile',
+      output: 'g++ not configured. Please run setup-gpp.ps1 or re-run start.bat to select g++.exe.'
+    });
+  }
+
   const timestamp = Date.now();
   const sourceFile = join(tmpdir(), `code_${timestamp}.cpp`);
   const execFile = join(tmpdir(), `code_${timestamp}.exe`);
@@ -47,7 +70,7 @@ router.post('/cpp', (req, res) => {
     writeFileSync(sourceFile, code, 'utf-8');
 
     // 编译
-    exec(`"${GPP_PATH}" "${sourceFile}" -o "${execFile}" -std=c++17`, { timeout: 30000 }, (compileErr, compileStdout, compileStderr) => {
+    exec(`"${gppPath}" "${sourceFile}" -o "${execFile}" -std=c++17`, { timeout: 30000 }, (compileErr, compileStdout, compileStderr) => {
       if (compileErr) {
         // 编译失败
         res.json({
@@ -129,13 +152,18 @@ router.post('/syntax', (req, res) => {
     return res.status(400).json({ errors: [] });
   }
 
+  const gppPath = getGppPath();
+  if (!gppPath) {
+    return res.json({ errors: [] });
+  }
+
   const timestamp = Date.now();
   const sourceFile = join(tmpdir(), `syntax_${timestamp}.cpp`);
 
   try {
     writeFileSync(sourceFile, code, 'utf-8');
 
-    exec(`"${GPP_PATH}" -fsyntax-only -x c++ "${sourceFile}"`, { timeout: 5000 }, (err, stdout, stderr) => {
+    exec(`"${gppPath}" -fsyntax-only -x c++ "${sourceFile}"`, { timeout: 5000 }, (err, stdout, stderr) => {
       const errors = [];
       
       if (err && stderr) {

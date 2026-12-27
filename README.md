@@ -56,13 +56,11 @@ cd ..
 
 4. **配置 g++ 路径**
 
-编辑 `server/routes/compile.js`，修改第 10 行的 GPP_PATH：
-
-```javascript
-const GPP_PATH = '你的g++路径';
-// 例如 Windows: 'C:\\MinGW\\bin\\g++.exe'
-// 例如 macOS/Linux: '/usr/bin/g++'
-```
+   首次运行 `start.bat` 时会自动弹出文件选择对话框，选择 `g++.exe` 即可。
+   
+   路径会保存到 `server/gpp-path.json`（已加入 .gitignore，不会提交到仓库）。
+   
+   如需重新配置，删除 `server/gpp-path.json` 后重新运行 `start.bat`。
 
 5. **启动服务**
 
