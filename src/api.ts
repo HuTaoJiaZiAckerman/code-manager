@@ -36,6 +36,19 @@ export async function login(username: string, password: string): Promise<AuthRes
   return res.json();
 }
 
+export async function resetPassword(username: string, newPassword: string): Promise<{ success: boolean; message: string }> {
+  const res = await fetch(`${API_BASE}/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, newPassword }),
+  });
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error || '重置密码失败');
+  }
+  return res.json();
+}
+
 function getHeaders(): HeadersInit {
   const token = localStorage.getItem('token');
   return {
@@ -94,6 +107,11 @@ export interface CompileResult {
   stage?: 'compile' | 'run';
   output: string;
   stdout?: string;
+  stats?: {
+    compileTime: number;
+    runTime?: number;
+    peakMemory?: number | null;
+  };
 }
 
 export async function compileCpp(code: string, stdin?: string): Promise<CompileResult> {
@@ -216,5 +234,24 @@ export async function renameLocal(path: string, newName: string): Promise<{ succ
     body: JSON.stringify({ path, newName }),
   });
   if (!res.ok) throw new Error('重命名失败');
+  return res.json();
+}
+
+// g++ 配置 API
+export async function getGppPath(): Promise<{ gppPath: string | null }> {
+  const res = await fetch(`${API_BASE}/config/gpp-path`, {
+    headers: getHeaders(),
+  });
+  if (!res.ok) throw new Error('获取 g++ 路径失败');
+  return res.json();
+}
+
+export async function setGppPath(gppPath: string): Promise<{ success: boolean; gppPath: string }> {
+  const res = await fetch(`${API_BASE}/config/gpp-path`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ gppPath }),
+  });
+  if (!res.ok) throw new Error('保存 g++ 路径失败');
   return res.json();
 }

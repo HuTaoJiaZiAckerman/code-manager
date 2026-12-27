@@ -87,6 +87,15 @@
   font-size: 13px;
 }
 
+.form-success {
+  padding: 10px 14px;
+  background: rgba(74, 222, 128, 0.1);
+  border: 1px solid rgba(74, 222, 128, 0.3);
+  border-radius: var(--radius-md);
+  color: #4ade80;
+  font-size: 13px;
+}
+
 .login-btn {
   padding: 12px;
   background: var(--accent);
@@ -129,4 +138,9 @@
 
 .login-switch button:hover {
   opacity: 0.8;
+}
+
+.login-divider {
+  margin: 0 8px;
+  color: var(--border);
 }

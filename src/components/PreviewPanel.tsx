@@ -123,11 +123,23 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; d
 </style></head><body><p>此文件类型不支持预览</p></body></html>`;
 }
 
+function formatTime(ms: number): string {
+  if (ms < 1000) return `${ms}ms`;
+  return `${(ms / 1000).toFixed(2)}s`;
+}
+
+function formatMemory(bytes: number): string {
+  if (bytes < 1024) return `${bytes}B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)}MB`;
+}
+
 function CppOutput({ result, loading, theme }: { result: CompileResult | null; loading: boolean; theme: string }) {
   const isDark = theme === 'dark';
   const bg = isDark ? '#1e1e2e' : '#ffffff';
   const text = isDark ? '#cdd6f4' : '#1d1d1f';
   const border = isDark ? '#313244' : '#e0e0e0';
+  const muted = isDark ? '#6c7086' : '#8e8e93';
 
   if (loading) {
     return (
@@ -173,6 +185,11 @@ function CppOutput({ result, loading, theme }: { result: CompileResult | null; l
             )}
           </svg>
           {result.stage === 'compile' ? '编译失败' : '运行错误'}
+          {result.stats?.compileTime && (
+            <span className="cpp-stats" style={{ color: muted }}>
+              编译耗时 {formatTime(result.stats.compileTime)}
+            </span>
+          )}
         </div>
       )}
       {result.success && (
@@ -182,6 +199,13 @@ function CppOutput({ result, loading, theme }: { result: CompileResult | null; l
             <polyline points="22 4 12 14.01 9 11.01" />
           </svg>
           运行成功
+          {result.stats && (
+            <span className="cpp-stats" style={{ color: muted }}>
+              编译 {formatTime(result.stats.compileTime)}
+              {result.stats.runTime !== undefined && <> · 运行 {formatTime(result.stats.runTime)}</>}
+              {result.stats.peakMemory != null && <> · 内存 {formatMemory(result.stats.peakMemory)}</>}
+            </span>
+          )}
         </div>
       )}
       <pre className="cpp-result" style={{ background: bg, color: text }}>

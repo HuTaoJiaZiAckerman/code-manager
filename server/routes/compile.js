@@ -46,7 +46,20 @@ function authMiddleware(req, res, next) {
 
 router.use(authMiddleware);
 
-router.post('/cpp', (req, res) => {
+// 获取进程峰值内存（Windows PowerShell）
+async function getPeakMemory(pid) {
+  try {
+    const { execSync } = await import('child_process');
+    const psCmd = `(Get-Process -Id ${pid} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty PeakWorkingSet64)`;
+    const result = execSync(`powershell -Command "${psCmd}"`, { timeout: 2000 }).toString().trim();
+    const mem = parseInt(result);
+    return isNaN(mem) ? null : mem;
+  } catch {
+    return null;
+  }
+}
+
+router.post('/cpp', async (req, res) => {
   const { code, stdin } = req.body;
   
   if (!code) {
@@ -58,7 +71,7 @@ router.post('/cpp', (req, res) => {
     return res.status(500).json({
       success: false,
       stage: 'compile',
-      output: 'g++ not configured. Please run setup-gpp.ps1 or re-run start.bat to select g++.exe.'
+      output: 'g++ not configured. Please configure g++ path via the settings icon.'
     });
   }
 
@@ -69,26 +82,31 @@ router.post('/cpp', (req, res) => {
   try {
     writeFileSync(sourceFile, code, 'utf-8');
 
-    // 编译
-    exec(`"${gppPath}" "${sourceFile}" -o "${execFile}" -std=c++17`, { timeout: 30000 }, (compileErr, compileStdout, compileStderr) => {
+    // 编译，记录编译耗时
+    const compileStart = Date.now();
+    exec(`"${gppPath}" "${sourceFile}" -o "${execFile}" -std=c++17`, { timeout: 30000 }, async (compileErr, compileStdout, compileStderr) => {
+      const compileTime = Date.now() - compileStart;
+      
       if (compileErr) {
-        // 编译失败
         res.json({
           success: false,
           stage: 'compile',
-          output: compileStderr || compileErr.message
+          output: compileStderr || compileErr.message,
+          stats: { compileTime }
         });
         cleanup();
         return;
       }
 
       // 运行，支持 stdin，工作目录设为项目根目录
+      const runStart = Date.now();
       const child = spawn(execFile, [], { 
         timeout: 10000,
         cwd: PROJECT_ROOT
       });
       let stdout = '';
       let stderr = '';
+      const pid = child.pid;
 
       child.stdout.on('data', (data) => {
         stdout += data.toString();
@@ -98,28 +116,40 @@ router.post('/cpp', (req, res) => {
         stderr += data.toString();
       });
 
-      child.on('close', (code) => {
-        if (code !== 0 && stderr) {
+      child.on('close', async (exitCode) => {
+        const runTime = Date.now() - runStart;
+        
+        // 尝试获取峰值内存
+        let peakMemory = null;
+        if (pid) {
+          peakMemory = await getPeakMemory(pid);
+        }
+
+        if (exitCode !== 0 && stderr) {
           res.json({
             success: false,
             stage: 'run',
             output: stderr,
-            stdout: stdout
+            stdout: stdout,
+            stats: { compileTime, runTime, peakMemory }
           });
         } else {
           res.json({
             success: true,
-            output: stdout
+            output: stdout,
+            stats: { compileTime, runTime, peakMemory }
           });
         }
         cleanup();
       });
 
-      child.on('error', (err) => {
+      child.on('error', async (err) => {
+        const runTime = Date.now() - runStart;
         res.json({
           success: false,
           stage: 'run',
-          output: err.message
+          output: err.message,
+          stats: { compileTime, runTime }
         });
         cleanup();
       });
